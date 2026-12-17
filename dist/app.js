@@ -1,12 +1,13 @@
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 const pages=['Overview','Agents','Experiments','GPU Monitor','Remote Desktop','TensorBoard','Services','Settings'];
-let data,page=0,tree=true,selected=[],detail='';
+let data,page=location.hash==="#agents"?1:0,tree=true,selected=[],detail='';
 const card=(h,b)=>'<article><h2>'+esc(h)+'</h2>'+b+'</article>',pre=v=>'<pre>'+esc(v)+'</pre>';
 const link=(port,title,path='')=>'<a target="_blank" rel="noreferrer" href="http://127.0.0.1:'+port+'/'+path+'">'+title+' ↗</a>';
 const table=(titles,rows)=>'<table><thead><tr>'+titles.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 function render(){
  $('nav').innerHTML=pages.map((p,i)=>'<button data-page="'+i+'" class="'+(i===page?'on':'')+'">'+p+'</button>').join('');
  $('h1').textContent=pages[page];if(!data)return;
+ $('#view').hidden=page===1; $('#swarm').hidden=page!==1; if(page===1){swarmView(data);return}
  const {services,gpu,agents,experiments:r,host,network,disk,desktop}=data;
  $('#host').textContent=host+'   /   '+new Date().toLocaleTimeString();
  const servicesView=card('本机服务',table(['服务','systemd 状态'],Object.entries(services).map(([k,v])=>[esc(k),v==='active'?'<em>● active</em>':esc(v)]))+pre('Tailscale · '+network));
@@ -18,13 +19,13 @@ function render(){
  const compare=r.filter(x=>selected.includes(x.id));
  const comp=compare.length===2?card('配置差异',table(['参数',...compare.map(x=>esc(x.id.slice(0,8)))],Object.keys(compare[0].config).filter(k=>compare[0].config[k]!==compare[1].config[k]).map(k=>[esc(k),...compare.map(x=>esc(x.config[k]))]))):'';
  const metrics='<div class="grid">'+[['正在运行',Object.values(services).filter(v=>v==='active').length+' / '+Object.keys(services).length],['实验',r.length],['GPU',gpu.length],['可用空间',disk+' GiB']].map(([k,v])=>card(k,'<strong>'+v+'</strong>')).join('')+'</div>';
- $('#view').innerHTML=[metrics+hardware+list+servicesView,card('T3 Code',link(3773,'会话与调度')+pre('rw t3  ·  rw delegate'))+card('DeepSeek · T3',data.deepseek?link(3773,'新建会话并选择 DeepSeek')+pre('Flash / V4 Pro · 按量计费 · rw deepseek check'):pre('本机终端运行 rw deepseek'))+card('DeepSeek Harness',pre(data.dsh?'本机启动  rw dsh    停止  rw dsh stop':'可选安装  rw dsh install'))+agents.map(([a,s,v])=>card(a+' / '+s,pre(v||'暂无结果'))).join(''),panel+comp+detail,hardware,card('noVNC · '+desktop,link(6080,'打开桌面','vnc.html?resize=scale&reconnect=1')+pre('rw gateway  ·  rw password')+'<p>物理桌面将共享当前会话。虚拟桌面使用独立的显示器。</p>'),card('TensorBoard',link(6006,'查看训练曲线')+pre('rw experiment --rounds 2')),servicesView+card('在终端管理服务',pre('rw start desktop\nrw stop desktop\nrw status\nrw help')),card('设备与权限',pre(host+'\nTailscale · '+network+'\n'+desktop+' desktop\nCodex CLI · read-only × 3\n每路 1 CPU / 1536 MiB / 150 s')+'<p>控制台只读。使用 rw help 查看登录、访问限制、备份和卸载命令。</p>')][page];wireGraph();
+ $('#view').innerHTML=[metrics+hardware+list+servicesView,'',panel+comp+detail,hardware,card('noVNC · '+desktop,link(6080,'打开桌面','vnc.html?resize=scale&reconnect=1')+pre('rw gateway  ·  rw password')+'<p>物理桌面将共享当前会话。虚拟桌面使用独立的显示器。</p>'),card('TensorBoard',link(6006,'查看训练曲线')+pre('rw experiment --rounds 2')),servicesView+card('在终端管理服务',pre('rw start desktop\nrw stop desktop\nrw status\nrw help')),card('设备与权限',pre(host+'\nTailscale · '+network+'\n'+desktop+' desktop\nCodex CLI · read-only × 3\n每路 1 CPU / 1536 MiB / 150 s')+'<p>蜂群仅从本机启动，其他页面只读。使用 rw help 查看登录、访问限制、备份和卸载命令。</p>')][page];wireGraph();
 }
 async function load(){try{const res=await fetch('/api/status');data=await res.json();render()}catch{$('#host').textContent='无法读取状态 · 请检查 rw status'}}
 document.addEventListener('click',async e=>{
  const t=e.target,d=t.dataset;
- if(t.id==='refresh')return load();
- if(d.page!==undefined){page=Number(d.page);detail=''}
+ if(t.id==='refresh'){if(page===1)swarmView(data,true);return load()}
+ if(d.page!==undefined){page=Number(d.page);history.replaceState(null,'',page===1?'#agents':location.pathname);detail=''}
  if(t.id==='treeMode'||t.id==='tableMode'){tree=t.id==='treeMode';camera=null}
  else if(t.id==='expand'){expanded=!expanded;camera=null}
  else if(!d.run&&!d.pick&&d.page===undefined)return;
@@ -36,4 +37,4 @@ document.addEventListener('click',async e=>{
   detail=card(x.name,(d.action==='Code'?pre('Commit '+x.tags.commit+'\nBranch '+x.tags.branch+'\nWorktree '+x.tags.worktree):'')+'<svg viewBox="0 0 600 120" aria-label="loss"><polyline fill="none" stroke="#908aff" stroke-width="3" points="'+points+'"/></svg>'+pre(JSON.stringify(x,null,2))+'<details '+(d.action==='Logs'?'open':'')+'><summary>Logs</summary>'+pre(JSON.stringify(logs,null,2).replaceAll('\\n','\n'))+'</details>'+pre('rw experiment --parent '+x.id+' --lr 0.1\nrw experiment --parent '+x.id+' --resume'));page=2
  }
  render();if(d.run||d.pick)$('#view').lastElementChild?.scrollIntoView({block:'nearest'})
-});load();setInterval(()=>{if([0,1,3,6].includes(page))load()},10000);
+});render();load();setInterval(()=>{if([0,1,3,6].includes(page))load()},10000);
