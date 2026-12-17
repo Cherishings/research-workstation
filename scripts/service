@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+R="${XDG_DATA_HOME:-$HOME/.local/share}/research-workstation"
+D="$R/deps"
+cd "$R"
+case "$1" in
+ network)
+  mkdir -p "$R/network"
+  exec "$D/tailscale_1.106.6_amd64/tailscaled" --tun=userspace-networking --statedir="$R/network" --socket="$R/network/tailscaled.sock" --no-logs-no-support ;;
+ desktop)
+  [[ -s "$R/vnc.pass" ]] || exit 2
+  if [[ $(cat "$R/desktop.mode") == virtual ]];then
+   export DISPLAY=:93 XAUTHORITY="$R/authority"
+   [[ ! -e /tmp/.X11-unix/X93 && ! -e /tmp/.X93-lock ]] || { echo 'Display :93 busy';exit 1; }
+   touch "$XAUTHORITY"
+   printf 'add :93 . %s\n' "$(mcookie)" | xauth -f "$XAUTHORITY" source -
+   "$D/xvfb/usr/bin/Xvfb" :93 -screen 0 1600x900x24 -nolisten tcp -auth "$XAUTHORITY" -noreset &
+   for i in {1..50};do xdpyinfo >/dev/null 2>&1 && break; sleep .1;done
+   xdpyinfo >/dev/null
+   export LD_LIBRARY_PATH="$D/libimlib2t64/usr/lib/x86_64-linux-gnu:$D/libutempter0/usr/lib/x86_64-linux-gnu"
+   mkdir -p "$R/flux"
+   printf 'session.styleFile: %s\nsession.menuFile: %s\nsession.keyFile: %s\n' "$D/fluxbox/usr/share/fluxbox/styles/BlueFlux" "$R/flux/menu" "$D/fluxbox/etc/X11/fluxbox/keys" > "$R/flux/init"
+   printf '[begin] (Research)\n[exec] (Terminal) {%s}\n[end]\n' "$D/xterm/usr/bin/xterm" > "$R/flux/menu"
+   HOME="$R/flux" "$D/fluxbox/usr/bin/fluxbox" -rc "$R/flux/init" >"$R/flux/log" 2>&1 &
+   "$D/xterm/usr/bin/xterm" -fa Monospace -fs 13 -bg '#101426' -fg white -geometry 98x32+48+48 -T 'Research workstation' &
+  else
+   [[ $(cat "$R/desktop.mode") == physical && ${XDG_SESSION_TYPE:-} == x11 && -n ${DISPLAY:-} ]] || exit 2
+  fi
+  "$D/tigervnc-scraping-server/usr/bin/X0tigervnc" -display "$DISPLAY" -localhost -interface 127.0.0.1 -UseIPv6=0 -rfbport 5909 -SecurityTypes VncAuth -PasswordFile "$R/vnc.pass" -AcceptSetDesktopSize=0 &
+  vnc=$!
+  sleep 1; kill -0 "$vnc"
+  PYTHONPATH="$D/python3-websockify/usr/lib/python3/dist-packages" "$D/python3-websockify/usr/bin/websockify" --web "$D/novnc/usr/share/novnc" 127.0.0.1:6080 127.0.0.1:5909 &
+  proxy=$!
+  wait -n "$vnc" "$proxy"; exit 1;;
+ dashboard) exec "$R/venv/bin/python" "$R/app/scripts/dashboard.py";;
+ tensorboard) mkdir -p "$R/runs";exec "$R/venv/bin/tensorboard" --logdir "$R/runs" --host 127.0.0.1 --port 6006;;
+esac

@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.db*
+.env*
+*.pem
+*.key
+*.log
+*.pass
+*.tgz
+*.zip
+.venv/
+runs/
+jobs/
+.cache/
+node_modules/

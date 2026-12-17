@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+R="${XDG_DATA_HOME:-$HOME/.local/share}/research-t3"
+export T3CODE_HOME="$R/state" T3CODE_TELEMETRY_ENABLED=false DO_NOT_TRACK=1
+unset T3CODE_LAN T3CODE_TAILSCALE_SERVE T3CODE_DEV_URL
+T="$R/0.1.16/t3"
+unit=research-t3.service
+case "${1:-status}" in
+ start)
+ systemctl --user is-active --quiet "$unit" && exit 0
+ systemd-run --user --unit="$unit" --collect -p UMask=0077 -p "WorkingDirectory=$R" -p StandardOutput=null -p StandardError=null "$(realpath "$0")" foreground
+ ;;
+ foreground)
+ mkdir -p "$R/bin"
+ c=$(find "$HOME/.vscode/extensions" 2>/dev/null  -path '*/anthropic.claude-code-*-linux-x64/resources/native-binary/claude' -type f -executable | sort -V | tail -1 || true)
+ if [[ -n "$c" ]]; then ln -sfn "$c" "$R/bin/claude"; fi
+ export PATH="$R/bin:/usr/lib/chatgpt/resources:$PATH"
+ exec "$T" serve --host 127.0.0.1 --port 3773 --no-browser ;;
+ stop) systemctl --user stop "$unit";;
+ status) systemctl --user is-active "$unit"; ss -ltnp 'sport = :3773';;
+ open) exec google-chrome --user-data-dir="$R/chrome" --no-first-run --no-default-browser-check --app=http://127.0.0.1:3773/ ;;
+ cli) shift; exec "$T" "$@";;
+ *) exit 2;;
+esac

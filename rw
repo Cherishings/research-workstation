@@ -1,0 +1,132 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+APP=$(dirname "$(realpath "$0")")
+R="${XDG_DATA_HOME:-$HOME/.local/share}/research-workstation"
+T="${XDG_DATA_HOME:-$HOME/.local/share}/research-t3"
+D="$R/deps"
+ts(){ "$D/tailscale_1.106.6_amd64/tailscale" --socket="$R/network/tailscaled.sock" "$@"; }
+usage(){ cat <<'HELP'
+Research Workstation | Ubuntu 24.04 x86_64
+  ./rw install [--join NAME]  安装工具、启动本地服务。可选登录个人 tailnet
+  ./rw help                   查看命令。所有远程转发默认关闭
+  ./rw status                 查看服务、端口和网络登录状态
+  ./rw start|stop|enable|disable dashboard|desktop|network|tensorboard|t3
+  ./rw open                   打开本机控制台
+  ./rw t3                     打开 T3 独立浏览器
+  ./rw pair                   生成短期本机配对链接，请勿分享
+  ./rw project PATH           添加已有工作目录，不改动仓库
+  ./rw delegate [MODEL]       T3 三角色合成测试，Supervised 下需逐项审批
+  ./rw agents start [context] 并行运行三个只读 Codex 任务，使用订阅额度
+  ./rw agents status          查看三路输出
+  ./rw agents stop [research|math|reviewer|all]
+  ./rw experiment --help      MLflow + TensorBoard 本地 CPU 示例
+  ./rw experiment --rounds 2  两轮单变量学习率对照
+  ./rw experiment --parent RUN_ID --lr 0.1 [--resume]
+  ./rw desktop virtual|physical   独立桌面或共享当前 X11 屏幕
+  ./rw password               在当前终端查看随机初始 VNC 密码
+  ./rw passwd                 交互式设置 VNC 密码
+  ./rw join NAME              Tailscale 用户态登录，浏览器确认
+  ./rw peers | ping NAME      查看设备或测试已授权对端
+  ./rw share desktop|t3 --acl-reviewed  确认访问策略后启用私网 HTTPS
+  ./rw unshare desktop|t3     关闭对应私网代理
+  ./rw leave                  退出此工具创建的 Tailscale 身份
+  ./rw check                  检查本地端口与服务
+  ./rw backup ABSOLUTE_DIR    停服后将私有数据备份到指定目录
+  ./rw uninstall              停止服务、撤销启动项，保留数据和凭据
+HELP
+}
+cmd=${1:-help}; shift || true
+case "$cmd" in
+ help|-h|--help) usage;;
+ install)
+  [[ $(uname -sm) == 'Linux x86_64' ]] && grep -q '^VERSION_ID="24.04"' /etc/os-release || { echo 'Ubuntu 24.04 x86_64 required';exit 1; }
+  [[ $# == 0 || ( $# == 2 && $1 == --join ) ]] || exit 2
+  for c in git python3 dpkg-deb apt-cache systemctl ss xauth mcookie xdpyinfo;do command -v "$c" >/dev/null || { echo "Missing $c";exit 1; };done
+  mkdir -p "$R/app" "$HOME/.local/bin"
+  exec 8>"$R/install.lock";flock -n 8 || exit 2
+  if [[ $APP != "$R/app" ]];then
+   cp -r "$APP"/{rw,scripts,requirements.txt,dist,roles} "$R/app/"
+  fi
+  if [[ ! -e "$HOME/.local/bin/rw" || $(readlink "$HOME/.local/bin/rw" || true) == "$R/app/rw" ]];then ln -sfn "$R/app/rw" "$HOME/.local/bin/rw";fi
+  "$APP/scripts/install.sh"
+  python3 "$APP/scripts/deps.py" desktop
+  python3 "$APP/scripts/deps.py" network
+  "$APP/scripts/tracking.sh"
+  "$APP/scripts/units.sh"
+  "$R/app/scripts/t3-local" start
+  for i in {1..45};do if "$R/app/scripts/t3-local" status |grep -q '127.0.0.1:3773'; then break;fi;sleep 1;done
+  "$R/app/scripts/projects.sh"
+  if [[ ! -s $R/vnc.pass ]];then
+   python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(8)))' >"$R/initial-password"
+   "$D/tigervnc-tools/usr/bin/tigervncpasswd" -f <"$R/initial-password" >"$R/vnc.pass"
+  fi
+  [[ -e $R/desktop.mode ]] || echo virtual >"$R/desktop.mode"
+  systemctl --user start rw-{network,dashboard,tensorboard}
+  if [[ $(cat "$R/desktop.mode") == virtual ]];then systemctl --user start rw-desktop
+  elif ! systemctl --user is-active --quiet rw-desktop;then echo 'Physical desktop is disabled. Start it explicitly or choose virtual.';exit 1;fi
+  if [[ ! -d "$T/chrome/Default" ]] && command -v google-chrome >/dev/null; then
+   PATH="$PATH:/usr/lib/chatgpt/resources"
+   if command -v node >/dev/null;then node "$R/app/scripts/browser.mjs";fi
+  fi
+  sleep 4
+  "$R/app/rw" check
+  if [[ $# == 2 ]];then "$R/app/rw" join "$2";fi;;
+ start|stop|enable|disable)
+  case "${1:-}" in
+   desktop|dashboard|network|tensorboard) systemctl --user "$cmd" "rw-$1.service";;
+   t3) if [[ $cmd == start || $cmd == stop ]];then "$APP/scripts/t3-local" "$cmd";else echo 'T3 uses on-demand start';exit 2;fi;;
+   *) usage;exit 2;;
+  esac;;
+ status)
+  for s in research-t3 rw-{desktop,network,dashboard,tensorboard};do echo "$s $(systemctl --user is-active "$s" || true)";done
+  ss -ltnp |grep -E ':(5909|6080|6006|8770|3773) ' || true
+  ts status --json |python3 -c 'import json,sys;print(json.load(sys.stdin)["BackendState"])';;
+ open) xdg-open http://127.0.0.1:8770/;;
+ t3) "$APP/scripts/t3-local" open;;
+ pair) "$APP/scripts/t3-local" cli pair --ttl 1m;;
+ project) "$APP/scripts/t3-local" cli project add "$(realpath -e "${1:?project path}")";;
+ delegate)
+  "$APP/scripts/t3-local" cli thread start --provider codex --model "${1:-$(python3 -c 'import tomllib,pathlib;print(tomllib.loads((pathlib.Path.home()/".codex/config.toml").read_text())["model"])')}" --title 'Read-only research · 3 roles' "$T/projects/humanoid-locomotion" "$(cat "$APP/roles/delegate.txt")";;
+ agents) exec "$APP/scripts/agents.sh" "$@";;
+ experiment) exec "$R/venv/bin/python" "$APP/scripts/experiment.py" "$@";;
+ desktop)
+  case "${1:-}" in
+   physical) [[ ${XDG_SESSION_TYPE:-} == x11 ]] || exit 2;echo 'Sharing your current X11 desktop';;
+   virtual) :;;
+   *) exit 2;;
+  esac
+  echo "$1" > "$R/desktop.mode";systemctl --user restart rw-desktop;;
+ password) [[ -t 1 && -f $R/initial-password ]] || { echo 'Use a private terminal or rw passwd';exit 1; };cat "$R/initial-password";;
+ passwd) "$D/tigervnc-tools/usr/bin/tigervncpasswd" "$R/vnc.pass";rm -f "$R/initial-password";systemctl --user try-restart rw-desktop;;
+ join) [[ ${1:-} =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || exit 2
+  systemctl --user start rw-network
+  ts up --hostname="$1" --accept-dns=false --accept-routes=false;;
+ peers) ts status;;
+ ping) [[ ${1:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || exit 2;ts ping --c 3 "$1";;
+ leave) ts logout;;
+ share|unshare)
+  case "${1:-}" in desktop) port=8443;localport=6080;unit=rw-desktop;; t3) port=443;localport=3773;unit=research-t3;; *) exit 2;;esac
+  if [[ $cmd == share ]];then
+   [[ ${2:-} == --acl-reviewed ]] || { echo 'Review tailnet grants before sharing';exit 2; }
+   systemctl --user is-active --quiet "$unit"
+   ts serve --bg --https="$port" "http://127.0.0.1:$localport"
+  else ts serve --https="$port" off;fi;;
+ check) python3 "$APP/scripts/check.py";;
+ backup)
+  [[ ${1:-} == /* && -d "$1" ]] || exit 2
+  if systemctl --user is-active --quiet research-t3 rw-{desktop,dashboard,tensorboard,network} rw-agent-{math,research,reviewer}; then echo 'Stop services and jobs first';exit 1;fi
+  [[ ! -S "$T/chrome/SingletonSocket" ]] || exit 1
+  tar --exclude=research-workstation/uv-cache --exclude=research-workstation/deps --exclude=research-workstation/venv -czf "$1/rw-$(date +%Y%m%d-%H%M%S).tgz" -C "$(dirname "$R")" research-t3 research-workstation;;
+ uninstall)
+  "$APP/scripts/agents.sh" stop all
+  "$APP/scripts/t3-local" stop || true
+  U="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+  for s in desktop network dashboard tensorboard;do
+   f="$U/rw-$s.service"; if grep -qs '^# research-workstation$' "$f";then systemctl --user disable --now "rw-$s.service";rm "$f";fi
+  done
+  systemctl --user daemon-reload
+  if [[ $(readlink "$HOME/.local/bin/rw" || true) == "$R/app/rw" ]];then rm "$HOME/.local/bin/rw";fi
+  echo 'Disabled. Data retained.';;
+ *) usage;exit 2;;
+esac
