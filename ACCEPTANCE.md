@@ -17,3 +17,5 @@
 ## DeepSeek 可选接入
 
 Ubuntu 24.04 上使用隔离的 T3 0.1.16 和离线测试凭据加载 Codex 实例，缓存状态 ready，模型目录包含 deepseek-flash 和 deepseek-v4-pro。这仅验证加载，不证明真实 API 认证或推理成功。运行 `python3 tests/deepseek.py` 验证原设置保留、无密钥拒绝启动、移除实例和无人值守跳过。手动验证现有 DSH 复用后拒绝创建快捷方式。实机 rw check 在 DSH 停止时通过。未做 Windows 实机测试。
+
+2026-12-17 真实服务复测通过。开放平台模型列表返回 Flash 和 V4 Pro。T3 Code 0.1.16 通过 rw_deepseek 实例向 deepseek-flash 提交一条低推理强度的短消息，会话状态为 completed，回复与指定字符串完全一致，未报告错误。未测试 Pro 推理、工具调用或多 Agent 协作。
