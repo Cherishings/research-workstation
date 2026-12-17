@@ -6,15 +6,17 @@
 
 ## 快速开始
 
-从源码目录执行以下命令。默认不加入网络、不开放远程端口、不发送模型请求。首次安装会下载软件，请先查看[安装要求](INSTALL.md)。
+从 [GitHub](https://github.com/Cherishings/research-workstation) 获取源码。默认不加入网络、不开放远程端口、不发送模型请求。首次安装会下载软件，请先查看[安装要求](INSTALL.md)。
 
 ```bash
+git clone https://github.com/Cherishings/research-workstation.git
+cd research-workstation
 ./rw install
 ./rw help
 ./rw open
 ```
 
-也可以将第一步换成 `./rw install --join lab-gpu-01`，按终端提示在浏览器中选择自己的个人网络。每台主机应使用不同名称。安装后可直接运行 `~/.local/bin/rw`。
+也可以将安装命令换成 `./rw install --join lab-gpu-01`，按终端提示在浏览器中选择自己的个人网络。每台主机应使用不同名称。安装后可直接运行 `~/.local/bin/rw`。
 
 | 目标 | 命令或页面 |
 |---|---|
@@ -22,7 +24,7 @@
 | 编程助手 | `rw t3` · `rw project /absolute/path` · `rw delegate MODEL` · `rw worktree REPO coding TASK` |
 | 只读并行验证 | `rw agents start` · `rw agents status` · `rw agents stop math` |
 | 实验 | `rw experiment --rounds 2` · [曲线](http://127.0.0.1:6006/) |
-| 虚拟桌面 | `rw password` 后在 [noVNC](http://127.0.0.1:6080/vnc.html?resize=scale&reconnect=1) 输入密码 |
+| 桌面双层认证 | `rw gateway` 查看入口凭据，`rw password` 查看初始 VNC 密码，在 [noVNC](http://127.0.0.1:6080/vnc.html?resize=scale&reconnect=1) 依次输入 |
 | 共享已登录的桌面 | `rw desktop physical` 仅限 X11。切换会断开当前桌面连接并结束虚拟桌面进程 |
 | 远程接入 | 先读[访问限制](SERVICES.md)，再执行 `rw join NAME` 和授权后的分享命令 |
 
@@ -31,3 +33,8 @@
 ## 文档
 
 [安装与复现](INSTALL.md) · [架构与角色](ARCHITECTURE.md) · [服务与回滚](SERVICES.md) · [排障](TROUBLESHOOTING.md) · [验收范围](ACCEPTANCE.md) · [上游致谢](THIRD_PARTY.md) · [MIT](LICENSE)
+
+
+## 实验谱系
+
+在控制台打开 **Experiments → Tree**。每个卡片对应一个实际 MLflow run，曲线连接父子实验。可以拖动画布、滚轮缩放、展开、按状态过滤或切换到 Table。筛选时隐藏父节点的实验会作为独立根节点显示。点击名称查看指标，Logs 展开日志，Code 显示记录的 Git 版本和工作目录。选择两条记录可对比参数。实验代码未纳入 Git 时显示 unversioned。此视图由本仓库实现，独立于 T3 的 Agent 线程树。

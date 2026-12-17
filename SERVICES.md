@@ -5,7 +5,7 @@
 | 名称 | 端口 | 生命周期 |
 |---|---|---|
 | t3 | 3773 | research-t3.service 临时用户单元，按需启动 |
-| desktop | 5909 和 6080 | rw-desktop.service，VNC 及 Websockify 一起启停 |
+| desktop | 私有 Unix 套接字和 6080 | rw-desktop.service，VNC 及 Websockify 一起启停 |
 | network | 私有 Unix socket | rw-network.service，Tailscale 用户态隧道 |
 | dashboard | 8770 | rw-dashboard.service，仅本机 |
 | tensorboard | 6006 | rw-tensorboard.service，仅本机 |
@@ -13,6 +13,10 @@
 对表中名字运行 `rw start NAME`、`rw stop NAME`、`rw status`。除 t3 外，可用 `rw enable NAME`、`rw disable NAME` 控制登录自启。桌面单元依赖图形会话。启用用户系统服务不保证注销后或开机无人登录时可用，脚本不启用 linger。停止桌面将结束其虚拟桌面进程，请先保存工作。日志示例为 `journalctl --user -u rw-desktop -n 30`。T3 自身日志在 research-t3/state/userdata/logs。日志可能含对话，不要公开。
 
 ## 桌面
+
+在可信本机终端运行 `rw gateway` 查看用户名 research 和独立的随机入口密码（192 位随机数）。Websockify 对页面和 WebSocket 升级分别检查 HTTP Basic 认证，并限制浏览器来源。用 `rw gateway rotate` 轮换入口密码，会重启桌面服务。浏览器可能在会话中缓存入口密码，使用完毕关闭所有私密窗口。第二步在 noVNC 输入 VNC 密码，两组密码均不使用系统账户密码。它们是两道口令，不能替代硬件 MFA。入口凭据文件仅允许当前用户访问，勿截图、分享或上传。VNC 不再监听 TCP，仅使用运行目录下权限 0600 的 rw-vnc.sock。同一 Linux 账户内的程序可以访问该套接字和凭据。
+
+**远程仅允许 Tailscale Serve HTTPS/WSS**。本机 HTTP 限回环。不要通过 HTTP 反向代理分享，不要映射路由器端口。首次从旧版本更新时，在保存工作后停止旧的 Serve 映射，执行 `systemctl --user restart rw-desktop` 再运行 `rw check`，最后重新核对策略并分享。
 
 初始密码由 secrets 随机生成，仅存于用户私有目录。使用 `rw password` 在可信本地终端查看，建议立即用 `rw passwd` 更改。传统 VncAuth 仅使用前 8 个字符，不能独立保护公网流量。改密后初始密码文件移除。VNC 密码文件为可逆混淆，应视为密钥。虚拟桌面运行 Xvfb、Fluxbox 与 xterm，同一用户身份可以访问本机文件，不能作为隔离沙箱。物理模式需要已登录的 X11 用户会话，远端可以看到并控制本人屏幕。切换前先 unshare。noVNC 提供缩放、全屏和重连选项，不更改物理显示器分辨率。多屏切换和剪贴板依赖具体服务端支持。
 

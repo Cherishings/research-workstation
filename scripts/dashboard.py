@@ -24,8 +24,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') not in ('127.0.0.1:8770','localhost:8770'):return self.send_error(403)
         path=self.path.split('?')[0]
-        if path in ('/','/app.js','/style.css'):
-            name,kind={'/':('index.html','text/html'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css')}[path]
+        if path in ('/','/app.js','/tree.js','/style.css'):
+            name,kind={'/':('index.html','text/html'),'/tree.js':('tree.js','text/javascript'),'/app.js':('app.js','text/javascript'),'/style.css':('style.css','text/css')}[path]
             data=(WEB/name).read_bytes()
         elif path=='/api/status':data=json.dumps(snapshot(),allow_nan=False).encode();kind='application/json'
         elif m:=re.fullmatch('/api/run/([0-9a-f]{32})',path):

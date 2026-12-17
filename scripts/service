@@ -27,10 +27,14 @@ case "$1" in
   else
    [[ $(cat "$R/desktop.mode") == physical && ${XDG_SESSION_TYPE:-} == x11 && -n ${DISPLAY:-} ]] || exit 2
   fi
-  "$D/tigervnc-scraping-server/usr/bin/X0tigervnc" -display "$DISPLAY" -localhost -interface 127.0.0.1 -UseIPv6=0 -rfbport 5909 -SecurityTypes VncAuth -PasswordFile "$R/vnc.pass" -AcceptSetDesktopSize=0 &
+  python3 "$R/app/scripts/desktop_auth.py" init
+  sock="$XDG_RUNTIME_DIR/rw-vnc.sock"
+  rm -f -- "$sock"
+  "$D/tigervnc-scraping-server/usr/bin/X0tigervnc" -display "$DISPLAY" -localhost -interface 127.0.0.1 -UseIPv6=0 -rfbport -1 -rfbunixpath "$sock" -rfbunixmode 0600 -SecurityTypes VncAuth -PasswordFile "$R/vnc.pass" -AcceptSetDesktopSize=0 &
   vnc=$!
   sleep 1; kill -0 "$vnc"
-  PYTHONPATH="$D/python3-websockify/usr/lib/python3/dist-packages" "$D/python3-websockify/usr/bin/websockify" --web "$D/novnc/usr/share/novnc" 127.0.0.1:6080 127.0.0.1:5909 &
+  [[ -S "$sock" ]] || exit 1
+  PYTHONPATH="$R/app/scripts:$D/python3-websockify/usr/lib/python3/dist-packages" "$D/python3-websockify/usr/bin/websockify" --auth-plugin desktop_auth.DesktopAuth --web-auth --unix-target "$sock" --web "$D/novnc/usr/share/novnc" 127.0.0.1:6080 &
   proxy=$!
   wait -n "$vnc" "$proxy"; exit 1;;
  dashboard) exec "$R/venv/bin/python" "$R/app/scripts/dashboard.py";;
