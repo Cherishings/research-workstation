@@ -13,6 +13,7 @@ Research Workstation | Ubuntu 24.04 x86_64
   ./rw help                   查看命令。所有远程转发默认关闭
   ./rw status                 查看服务、端口和网络登录状态
   ./rw start|stop|enable|disable dashboard|desktop|network|tensorboard|t3
+  ./rw swarm                 打开蜂群配置、启动任务并查看委派状态
   ./rw open                   打开本机控制台
   ./rw login                  在本机执行 Codex 官方登录
   ./rw deepseek [setup|key|check|remove]  配置 T3 独立 DeepSeek，按提示可选 DSH
@@ -94,6 +95,7 @@ case "$cmd" in
   for s in research-t3 rw-{desktop,network,dashboard,tensorboard};do echo "$s $(systemctl --user is-active "$s" || true)";done
   ss -ltnp |grep -E ':(5909|6080|6006|8770|3773) ' || true
   ts status --json |python3 -c 'import json,sys;print(json.load(sys.stdin)["BackendState"])';;
+ swarm) xdg-open http://127.0.0.1:8770/#agents;;
  open) xdg-open http://127.0.0.1:8770/;;
  login) exec codex login;;
  deepseek)
