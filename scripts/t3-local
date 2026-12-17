@@ -9,7 +9,7 @@ unit=research-t3.service
 case "${1:-status}" in
  start)
  systemctl --user is-active --quiet "$unit" && exit 0
- systemd-run --user --unit="$unit" --collect -p UMask=0077 -p "WorkingDirectory=$R" -p StandardOutput=null -p StandardError=null "$(realpath "$0")" foreground
+ systemd-run --user --setenv="PATH=$PATH" --unit="$unit" --collect -p UMask=0077 -p "WorkingDirectory=$R" -p StandardOutput=null -p StandardError=null "$(realpath "$0")" foreground
  ;;
  foreground)
  mkdir -p "$R/bin"

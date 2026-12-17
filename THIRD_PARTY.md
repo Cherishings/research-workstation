@@ -5,7 +5,7 @@
 | 上游 | 本项目如何使用 |
 |---|---|
 | [pingdotgg/t3code](https://github.com/pingdotgg/t3code/tree/v0.1.16) | 运行官方 CLI、Web UI、Provider 和委派工具。客户端键名来自该版本的 [settings.ts](https://github.com/pingdotgg/t3code/blob/v0.1.16/packages/contracts/src/settings.ts) |
-| [OpenAI Codex](https://github.com/openai/codex) 与 [Anthropic Claude Code](https://github.com/anthropics/claude-code) | 检测用户已有安装和认证。未包含模型、订阅或 API 额度 |
+| [OpenAI Codex](https://github.com/openai/codex) 与 [Anthropic Claude Code](https://github.com/anthropics/claude-code) | 优先检测用户已有安装和认证。缺少 Codex 时从 [官方 npm 包](https://www.npmjs.com/package/@openai/codex) 下载独立 CLI。未包含模型、订阅或 API 额度 |
 | [Tailscale](https://github.com/tailscale/tailscale) | 官方 Linux 1.106.6，独立用户态守护进程和 Serve。控制平面由用户选择的账号提供 |
 | [TigerVNC](https://github.com/TigerVNC/tigervnc)、[noVNC](https://github.com/novnc/noVNC)、[Websockify](https://github.com/novnc/websockify) | X0tigervnc、VNC 密码管理、浏览器客户端和 WebSocket 桥接 |
 | [X.Org](https://www.x.org/)、[Fluxbox](https://fluxbox.org/)、[xterm](https://invisible-island.net/xterm/)、[Imlib2](https://www.enlightenment.org/)、[libutempter](https://github.com/altlinux/libutempter) | 虚拟 X 显示、窗口管理与终端。Ubuntu 包内的 usr/share/doc/*/copyright 保留在用户目录 |

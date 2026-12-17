@@ -28,3 +28,10 @@ assert c['metrics']['loss']<b['metrics']['loss']<a['metrics']['loss']
 assert all((e.RUNS/x['id']/'config.json').is_file() for x in r)
 print('PASS: parent chain, single variable, resume, timeout')
 PY
+git init -q -b main "$tmp/example"
+git -C "$tmp/example" -c user.name=test -c user.email=test@example.invalid commit -qm initial --allow-empty
+./rw worktree "$tmp/example" coding tiny
+touch "$tmp/research-workstation/worktrees/coding-tiny/only-in-child"
+test ! -e "$tmp/example/only-in-child"
+test "$(git -C "$tmp/example" branch --show-current)" = main
+echo 'PASS: separate worktree, unchanged original checkout'

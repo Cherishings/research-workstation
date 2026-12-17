@@ -19,7 +19,7 @@
 | 目标 | 命令或页面 |
 |---|---|
 | 控制台 | [Overview](http://127.0.0.1:8770/) · `rw status` · `rw check` |
-| 编程助手 | `rw t3` · `rw project /absolute/path` · `rw delegate MODEL` |
+| 编程助手 | `rw t3` · `rw project /absolute/path` · `rw delegate MODEL` · `rw worktree REPO coding TASK` |
 | 只读并行验证 | `rw agents start` · `rw agents status` · `rw agents stop math` |
 | 实验 | `rw experiment --rounds 2` · [曲线](http://127.0.0.1:6006/) |
 | 虚拟桌面 | `rw password` 后在 [noVNC](http://127.0.0.1:6080/vnc.html?resize=scale&reconnect=1) 输入密码 |

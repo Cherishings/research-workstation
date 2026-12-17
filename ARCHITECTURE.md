@@ -17,3 +17,7 @@ T3 Code 提供统一会话界面。运行 `rw delegate MODEL` 时，父线程按
 需要写代码时，在真实仓库中从已审查的 commit 选择 T3 worktree 隔离。独立分支仍共享仓库元数据。合并前人工检查 diff、测试、依赖、种子和计算预算。本工具不自动合并或删除分支。
 
 MLflow SQLite 保存 run、parent、配置、代码版本、状态和指标。runs/RUN_ID 中有 stdout、stderr、参数、checkpoint 和 TensorBoard 事件。控制台可查看树、表、差异、loss 和日志。用 `rw experiment --parent ID` 重跑、加 `--lr 0.1` 派生，或加 `--resume` 读取父节点的标量状态继续固定步数。Ctrl+C 停止前台实验。示例每轮最大 120 秒、1000 步，最多 4 轮，GPU 用量为零，仅改变学习率。建议为确定性规则。大规模训练、付费资源和自动代码生成均未启用。
+
+## 手动隔离与审查
+
+在明确批准的 Git 仓库上运行 `rw worktree /absolute/repo coding task01` 或 `rw worktree /absolute/repo experiment trial01`。基线是当前 HEAD 的提交，不包含未提交修改。新 worktree 位于 research-workstation/worktrees。将输出目录用 rw project 添加到 T3。记录基线，审查 git diff、git status 和未跟踪文件。此操作只建分支与工作副本，不授予 Agent 写入权限，不启动实验，不合并。备份时还需备份外部主仓库的 Git 对象。

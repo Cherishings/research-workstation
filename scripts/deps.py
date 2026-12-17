@@ -36,10 +36,21 @@ def tailscale():
             for binary in ['tailscale','tailscaled']:
                 t.extract(base+'/'+binary,root/'deps',filter='data')
         print('tailscale',version,digest,flush=True)
+def codex():
+    dest=root/'deps'/'codex-0.178.0'
+    if (dest/'bin/codex').exists():return
+    with tempfile.TemporaryDirectory(dir=root/'deps') as tmp:
+        pkg=Path(tmp)/'codex.tgz'
+        get('https://registry.npmjs.org/@openai/codex/-/codex-0.178.0-linux-x64.tgz',pkg,'8e5bdc15a331b143e1c35863af855f29c1d420d97d5548906aa412a0ba3058ef')
+        with tarfile.open(pkg) as t:t.extractall(tmp,filter='data')
+        src=Path(tmp)/'package/vendor/x86_64-unknown-linux-musl'
+        subprocess.run([src/'bin/codex','--version'],check=True)
+        src.rename(dest)
 if __name__=='__main__':
     os.umask(0o077)
     if sys.argv[1]=='desktop':
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(deb,['tigervnc-scraping-server','tigervnc-tools','novnc','python3-websockify','xvfb','fluxbox','xterm','libimlib2t64','libutempter0']))
     elif sys.argv[1]=='network': tailscale()
-    else: raise SystemExit('expected desktop or network')
+    elif sys.argv[1]=='codex':codex()
+    else: raise SystemExit('expected desktop, codex or network')
