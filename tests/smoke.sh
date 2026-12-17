@@ -9,6 +9,7 @@ if ./rw join 'bad name' >/dev/null 2>&1;then exit 1;fi
 if ./rw stop unlisted >/dev/null 2>&1;then exit 1;fi
 ./rw check
 python3 tests/gateway.py
+python3 tests/swarm_test.py
 R="${XDG_DATA_HOME:-$HOME/.local/share}/research-workstation"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
