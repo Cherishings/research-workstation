@@ -15,6 +15,8 @@ Research Workstation | Ubuntu 24.04 x86_64
   ./rw start|stop|enable|disable dashboard|desktop|network|tensorboard|t3
   ./rw open                   打开本机控制台
   ./rw login                  在本机执行 Codex 官方登录
+  ./rw deepseek [setup|key|check|remove]  配置 T3 独立 DeepSeek，按提示可选 DSH
+  ./rw dsh [install|open|start|stop|status|shortcut]  独立 Harness，仅限本机
   ./rw t3                     打开 T3 独立浏览器
   ./rw pair                   生成短期本机配对链接，请勿分享
   ./rw project PATH           添加已有工作目录，不改动仓库
@@ -76,6 +78,11 @@ case "$cmd" in
   fi
   sleep 4
   "$R/app/rw" check
+  if [[ -t 0 ]] && read -rp '是否为 T3 配置 DeepSeek API？[y/N] ' reply && [[ $reply =~ ^([Yy]|[Yy][Ee][Ss])$ ]]; then
+   "$R/app/rw" deepseek
+  else
+   "$R/app/rw" dsh install
+  fi
   if [[ $# == 2 ]];then "$R/app/rw" join "$2";fi;;
  start|stop|enable|disable)
   case "${1:-}" in
@@ -89,6 +96,10 @@ case "$cmd" in
   ts status --json |python3 -c 'import json,sys;print(json.load(sys.stdin)["BackendState"])';;
  open) xdg-open http://127.0.0.1:8770/;;
  login) exec codex login;;
+ deepseek)
+  python3 "$APP/scripts/deepseek.py" "${1:-setup}"
+  if [[ ${1:-setup} == setup ]];then "$APP/scripts/dsh.sh" install;fi;;
+ dsh) exec "$APP/scripts/dsh.sh" "$@";;
  t3) "$APP/scripts/t3-local" open;;
  pair) "$APP/scripts/t3-local" cli pair --ttl 1m;;
  project) "$APP/scripts/t3-local" cli project add "$(realpath -e "${1:?project path}")";;

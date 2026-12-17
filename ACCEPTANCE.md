@@ -13,3 +13,7 @@
 | 7 | 两轮零 GPU 单变量示例、运行上限和规则建议 | 无自动训练授权或自主修改代码 |
 
 在正常启动后执行 `tests/smoke.sh`。实验测试在临时目录中运行，不发模型请求。仅在初始密码仍有效时，可用 `~/.local/share/research-workstation/venv/bin/python tests/desktop.py` 验证认证，不请求像素也不发送操作。真实的安装、升级、卸载和恢复应在干净测试机再验收。
+
+## DeepSeek 可选接入
+
+Ubuntu 24.04 上使用隔离的 T3 0.1.16 和离线测试凭据加载 Codex 实例，缓存状态 ready，模型目录包含 deepseek-flash 和 deepseek-v4-pro。这仅验证加载，不证明真实 API 认证或推理成功。运行 `python3 tests/deepseek.py` 验证原设置保留、无密钥拒绝启动、移除实例和无人值守跳过。手动验证现有 DSH 复用后拒绝创建快捷方式。实机 rw check 在 DSH 停止时通过。未做 Windows 实机测试。

@@ -31,3 +31,9 @@
 ## 冷备份、卸载和恢复
 
 先取消运行中的作业、关闭专用 Chrome、解除转发。停止五项服务后，用 `rw backup /绝对路径/已存在的加密目录` 备份到两个数据目录之外。备份含私有身份和项目，不可上传。用 tar -tzf 校验文件列表，恢复前保留原目录。若永久停用，先撤销转发并退出网络，再运行 `rw uninstall`，它停止服务、移除注册的用户单元及本工具的 rw 软链接，数据和程序保留。确认备份后可将两个数据目录移至离线存储。回滚时在同机恢复冷备份，重新执行对应版本的安装器恢复依赖和单元。跨设备只迁移研究数据，勿复制网络与认证身份。
+
+## 可选 DeepSeek
+
+- T3 内的 DeepSeek 使用独立 CODEX_HOME。运行 `rw deepseek remove` 仅移除该实例。设置备份和模型目录保留在用户数据目录的 rw-deepseek 下。密钥单独保存在 ~/.config/rw-deepseek，停用时可在开放平台撤销。研究站的常规备份不包含该目录或独立 DSH 数据。
+- `rw dsh` 启动并打开带临时认证的本地界面，`rw dsh start` 仅启动，`rw dsh status` 查看状态，`rw dsh stop` 停止，`rw dsh shortcut` 确认后添加图标。服务按需运行，绑定 127.0.0.1:3080。不要分发启动链接。
+- DSH 独立于 rw uninstall。若要卸载，先停止 DSH，移除用户 systemd 目录的 dsh-standalone.service，运行 `systemctl --user daemon-reload`。移除桌面和应用目录中 dsh-standalone.desktop。确认 dsh 环境专用于此组件后可执行 `conda env remove -n dsh`。保留 ~/.local/share/dsh-standalone/home 和 playground，另行备份后再清理程序文件。

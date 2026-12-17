@@ -1,0 +1,20 @@
+#!/bin/bash
+set -eu
+unit=dsh-standalone.service
+if [[ "${1:-}" == stop ]]; then
+ systemctl --user stop "$unit"
+ notify-send 'DeepSeek Harness' '本地服务已停止'
+ exit
+fi
+if systemctl --user start "$unit"; then
+ for i in {1..120}; do
+  if ! systemctl --user is-active --quiet "$unit"; then break; fi
+  pid=$(systemctl --user show -p MainPID --value "$unit")
+  if ss -Hltnp 'sport = :3080' | grep -F '127.0.0.1:3080' | grep -Fq "pid=$pid,"; then
+   link=$(grep -Eo 'http://127[.]0[.]0[.]1:3080/[?]token=[a-zA-Z0-9_-]+' "$XDG_RUNTIME_DIR/dsh-standalone/launch.log" | head -1 || true)
+   if [[ -n "$link" ]]; then exec gio open "$link"; fi
+  fi
+  sleep .25
+ done
+fi
+zenity --error --text='DSH 启动失败，请检查 3080 端口和 journalctl --user -u dsh-standalone'

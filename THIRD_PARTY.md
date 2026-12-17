@@ -13,3 +13,5 @@
 | [systemd](https://github.com/systemd/systemd)、[Git](https://git-scm.com/)、[Chrome](https://www.google.com/chrome/)、[NVIDIA SMI](https://docs.nvidia.com/deploy/nvidia-smi/) | 调用已有工具，不安装或替换驱动、浏览器和系统服务管理器 |
 
 下载来源包括 GitHub Releases、pkgs.tailscale.com、PyPI 及 Ubuntu 软件包镜像。Ubuntu 包按本机 apt 索引的 SHA-256 校验，实际补丁版本随签名索引更新。T3、Tailscale 和 uv 归档按版本与固定摘要校验。Python 依赖固定版本，未锁定全部平台的 wheel 哈希。重新分发依赖时须独立审阅上游许可。
+
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 通过官方 npm 包按需安装，快捷方式使用所安装包自带的图标。模型目录依据 [DeepSeek 的 Codex 接入文档](https://api-docs.deepseek.com/zh-cn/quick_start/agent_integrations/codex/) 和官方配置脚本中的模型元数据整理，使用独立指令和本地密钥。Linux 可选安装下载 [Node.js](https://nodejs.org/) 官方二进制。上游软件按各自许可分发。

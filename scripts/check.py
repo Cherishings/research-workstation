@@ -22,7 +22,7 @@ def check():
             if r.status!=200:raise RuntimeError(path)
             if port==8770:
                 state=json.load(r)
-                if any(v!='active' for v in state['services'].values()):raise RuntimeError(state['services'])
+                if any(v!='active' for k,v in state['services'].items() if k!='DSH'):raise RuntimeError(state['services'])
                 print('Network:',state['network'],'Desktop:',state['desktop'])
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as s:
         sock=Path(os.environ['XDG_RUNTIME_DIR'])/'rw-vnc.sock'

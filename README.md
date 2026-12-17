@@ -38,3 +38,9 @@ cd research-workstation
 ## 实验谱系
 
 在控制台打开 **Experiments → Tree**。每个卡片对应一个实际 MLflow run，曲线连接父子实验。可以拖动画布、滚轮缩放、展开、按状态过滤或切换到 Table。筛选时隐藏父节点的实验会作为独立根节点显示。点击名称查看指标，Logs 展开日志，Code 显示记录的 Git 版本和工作目录。选择两条记录可对比参数。实验代码未纳入 Git 时显示 unversioned。此视图由本仓库实现，独立于 T3 的 Agent 线程树。
+
+## DeepSeek 与可选的 DSH
+
+已部署的 Ubuntu 研究站运行 `rw deepseek` 即可。首次在隐藏输入提示中填写[开放平台 API Key](https://platform.deepseek.com/api_keys)，验证通过后在 T3 新会话选择 **DeepSeek → DeepSeek-Flash / DeepSeek-V4-Pro**。原来的 Codex、Claude 和三路只读任务保持原配置。新机器运行 `./rw install` 时也有同样的选项。
+
+独立的 DeepSeek Harness 可单独用 `rw dsh install` 安装。安装或复用 DSH、创建快捷方式分别提问，默认都跳过。在 Windows 上只作浏览器客户端无需安装任何 DSH 组件。如需本机体验，可阅读[独立安装说明](INSTALL.md)后运行 `.\dsh-windows.ps1`。Windows 脚本不部署 Ubuntu 服务。
