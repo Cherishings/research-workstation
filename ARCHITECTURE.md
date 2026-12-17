@@ -21,3 +21,9 @@ MLflow SQLite 保存 run、parent、配置、代码版本、状态和指标。ru
 ## 手动隔离与审查
 
 在明确批准的 Git 仓库上运行 `rw worktree /absolute/repo coding task01` 或 `rw worktree /absolute/repo experiment trial01`。基线是当前 HEAD 的提交，不包含未提交修改。新 worktree 位于 research-workstation/worktrees。将输出目录用 rw project 添加到 T3。记录基线，审查 git diff、git status 和未跟踪文件。此操作只建分支与工作副本，不授予 Agent 写入权限，不启动实验，不合并。备份时还需备份外部主仓库的 Git 对象。
+
+## 蜂群启动边界
+
+Agents 读取研究站 T3 0.1.16 的本机模型缓存与 SQLite 只读投影。固定三种 Provider，在服务端重新校验项目、模型、档位、全局和项目监督设置。仅本机同 UID 的回环连接可用蜂群接口。写入要求匹配 Host、Origin、JSON 和进程随机 CSRF 令牌。禁止转发控制台端口，同 UID 代理无法区分远端用户。
+
+启动调用官方 CLI 的 `thread start`，任务通过标准输入传递。Codex 的模型与档位是 CLI 参数，两个子任务的目标配置通过主持提示和 [T3 delegate_task](https://t3.codes/docs/subagents) 传递。委派需要主持人发起，模型缓存不保证账户仍有额度。执行范围、次数和 worktree 规则属于提示约束。服务端串行处理提交，保留最近 20 个请求编号用于去重，启动间隔至少五秒。会话状态按实际线程读取。

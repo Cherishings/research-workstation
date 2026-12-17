@@ -37,3 +37,7 @@
 - T3 内的 DeepSeek 使用独立 CODEX_HOME。运行 `rw deepseek remove` 仅移除该实例。设置备份和模型目录保留在用户数据目录的 rw-deepseek 下。密钥单独保存在 ~/.config/rw-deepseek，停用时可在开放平台撤销。研究站的常规备份不包含该目录或独立 DSH 数据。
 - `rw dsh` 启动并打开带临时认证的本地界面，`rw dsh start` 仅启动，`rw dsh status` 查看状态，`rw dsh stop` 停止，`rw dsh shortcut` 确认后添加图标。服务按需运行，绑定 127.0.0.1:3080。不要分发启动链接。
 - DSH 独立于 rw uninstall。若要卸载，先停止 DSH，移除用户 systemd 目录的 dsh-standalone.service，运行 `systemctl --user daemon-reload`。移除桌面和应用目录中 dsh-standalone.desktop。确认 dsh 环境专用于此组件后可执行 `conda env remove -n dsh`。保留 ~/.local/share/dsh-standalone/home 和 playground，另行备份后再清理程序文件。
+
+### T3 蜂群
+
+复用 dashboard 和 t3，无新增常驻进程。用 `rw start dashboard`、`rw stop dashboard`、`rw status` 管理。关闭页面或停止 dashboard 不会停止 T3 任务，须在 T3 内停止。配置与最近 20 条启动索引位于 `${XDG_DATA_HOME:-~/.local/share}/research-workstation/swarm/`，文件权限 0600。索引标题含任务开头 48 个字符，T3 自身保留会话。停控制台后可备份并移走该目录以重置，恢复原目录即可回滚。卸载沿用 `rw uninstall`。
