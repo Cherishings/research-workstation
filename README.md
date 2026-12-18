@@ -25,7 +25,8 @@ cd research-workstation
 | T3 蜂群配置 | `rw swarm` 打开 Agents，选择项目、模型、推理强度和分工 |
 | 只读并行验证 | `rw agents start` · `rw agents status` · `rw agents stop math` |
 | 实验 | `rw experiment --rounds 2` · [曲线](http://127.0.0.1:6006/) |
-| 桌面双层认证 | `rw gateway` 查看入口凭据，`rw password` 查看初始 VNC 密码，在 [noVNC](http://127.0.0.1:6080/vnc.html?resize=scale&reconnect=1) 依次输入 |
+| 双桌面切换 | [Windows / Ubuntu 连接指南](REMOTE.md) · `rw desktop dual` 启用 · `rw desk` 打开切换页 |
+| 桌面双层认证 | `rw gateway` 查看入口凭据，`rw password` 查看初始 VNC 密码，在 [noVNC](http://127.0.0.1:6080/desk.html) 依次输入 |
 | 共享已登录的桌面 | `rw desktop physical` 仅限 X11。切换会断开当前桌面连接并结束虚拟桌面进程 |
 | 远程接入 | 先读[访问限制](SERVICES.md)，再执行 `rw join NAME` 和授权后的分享命令 |
 

@@ -12,7 +12,7 @@ Research Workstation | Ubuntu 24.04 x86_64
   ./rw install [--join NAME]  安装工具、启动本地服务。可选登录个人 tailnet
   ./rw help                   查看命令。所有远程转发默认关闭
   ./rw status                 查看服务、端口和网络登录状态
-  ./rw start|stop|enable|disable dashboard|desktop|network|tensorboard|t3
+  ./rw start|stop|enable|disable dashboard|desktop|virtual|network|tensorboard|t3
   ./rw swarm                 打开蜂群配置、启动任务并查看委派状态
   ./rw open                   打开本机控制台
   ./rw login                  在本机执行 Codex 官方登录
@@ -29,7 +29,10 @@ Research Workstation | Ubuntu 24.04 x86_64
   ./rw experiment --help      MLflow + TensorBoard 本地 CPU 示例
   ./rw experiment --rounds 2  两轮单变量学习率对照
   ./rw experiment --parent RUN_ID --lr 0.1 [--resume]
-  ./rw desktop virtual|physical   独立桌面或共享当前 X11 屏幕
+  ./rw desktop dual|virtual|physical  同时提供两种桌面，或仅提供一种
+  ./rw desk                    打开双桌面控制页
+  ./rw reveal                  结束实验性黑屏并恢复显示
+  ./rw editor                  在虚拟桌面启动独立 VS Code
   ./rw gateway [rotate]       查看或轮换入口密码。用户名 research
   ./rw password               在当前终端查看随机初始 VNC 密码
   ./rw passwd                 交互式设置 VNC 密码
@@ -49,7 +52,7 @@ case "$cmd" in
  install)
   [[ $(uname -sm) == 'Linux x86_64' ]] && grep -q '^VERSION_ID="24.04"' /etc/os-release || { echo 'Ubuntu 24.04 x86_64 required';exit 1; }
   [[ $# == 0 || ( $# == 2 && $1 == --join ) ]] || exit 2
-  for c in git python3 dpkg-deb apt-cache systemctl ss xauth mcookie xdpyinfo;do command -v "$c" >/dev/null || { echo "Missing $c";exit 1; };done
+  for c in dbus-run-session git python3 dpkg-deb apt-cache systemctl ss xauth mcookie xdpyinfo;do command -v "$c" >/dev/null || { echo "Missing $c";exit 1; };done
   mkdir -p "$R/app" "$HOME/.local/bin"
   exec 8>"$R/install.lock";flock -n 8 || exit 2
   if [[ $APP != "$R/app" ]];then
@@ -87,22 +90,38 @@ case "$cmd" in
   if [[ $# == 2 ]];then "$R/app/rw" join "$2";fi;;
  start|stop|enable|disable)
   case "${1:-}" in
-   desktop|dashboard|network|tensorboard) systemctl --user "$cmd" "rw-$1.service";;
+   desktop|virtual|dashboard|network|tensorboard) systemctl --user "$cmd" "rw-$1.service";;
    t3) if [[ $cmd == start || $cmd == stop ]];then "$APP/scripts/t3-local" "$cmd";else echo 'T3 uses on-demand start';exit 2;fi;;
    *) usage;exit 2;;
   esac;;
  status)
-  for s in research-t3 rw-{desktop,network,dashboard,tensorboard};do echo "$s $(systemctl --user is-active "$s" || true)";done
+  for s in research-t3 rw-{desktop,virtual,network,dashboard,tensorboard};do echo "$s $(systemctl --user is-active "$s" || true)";done
   ss -ltnp |grep -E ':(5909|6080|6006|8770|3773) ' || true
   ts status --json |python3 -c 'import json,sys;print(json.load(sys.stdin)["BackendState"])';;
- swarm) xdg-open http://127.0.0.1:8770/#agents;;
- open) xdg-open http://127.0.0.1:8770/;;
+ reveal) touch "$XDG_RUNTIME_DIR/rw-reveal";;
+ editor)
+  [[ ${DISPLAY:-} == :93 ]] || { echo 'Run in the virtual desktop';exit 2; }
+  unset VSCODE_IPC_HOOK_CLI WAYLAND_DISPLAY
+  exec code --user-data-dir="$R/virtual-code" --ozone-platform=x11 --new-window;;
+ swarm|open|desk|t3)
+  case $cmd in
+   swarm) url='http://127.0.0.1:8770/#agents';;
+   open) url=http://127.0.0.1:8770/;;
+   desk) url=http://127.0.0.1:6080/desk.html;;
+   t3)
+    if [[ ${DISPLAY:-} != :93 ]];then exec "$APP/scripts/t3-local" open;fi
+    url=http://127.0.0.1:3773/;;
+  esac
+  if [[ ${DISPLAY:-} == :93 ]];then
+   command -v google-chrome >/dev/null || { echo "Use a separate browser profile on :93 at $url";exit 1; }
+   exec google-chrome --ozone-platform=x11 --disable-gpu --user-data-dir="$R/virtual-browser" --no-first-run --no-default-browser-check "$url"
+  fi
+  xdg-open "$url";;
  login) exec codex login;;
  deepseek)
   python3 "$APP/scripts/deepseek.py" "${1:-setup}"
   if [[ ${1:-setup} == setup ]];then "$APP/scripts/dsh.sh" install;fi;;
  dsh) exec "$APP/scripts/dsh.sh" "$@";;
- t3) "$APP/scripts/t3-local" open;;
  pair) "$APP/scripts/t3-local" cli pair --ttl 1m;;
  project) "$APP/scripts/t3-local" cli project add "$(realpath -e "${1:?project path}")";;
  worktree) exec "$APP/scripts/worktree.sh" "$@";;
@@ -112,11 +131,15 @@ case "$cmd" in
  experiment) exec "$R/venv/bin/python" "$APP/scripts/experiment.py" "$@";;
  desktop)
   case "${1:-}" in
-   physical) [[ ${XDG_SESSION_TYPE:-} == x11 ]] || exit 2;echo 'Sharing your current X11 desktop';;
+   physical|dual) [[ ${XDG_SESSION_TYPE:-} == x11 ]] || exit 2;echo 'Sharing your current X11 desktop';;
    virtual) :;;
    *) exit 2;;
   esac
-  echo "$1" > "$R/desktop.mode";systemctl --user restart rw-desktop;;
+  old=$(cat "$R/desktop.mode")
+  echo "$1" > "$R/desktop.mode"
+  if ! systemctl --user restart rw-desktop;then
+   echo "$old" > "$R/desktop.mode";systemctl --user restart rw-desktop; exit 1
+  fi;;
  gateway)
   [[ -t 1 ]] || { echo 'Use a private terminal';exit 1; }
   if [[ ${1:-} == rotate ]];then python3 "$APP/scripts/desktop_auth.py" rotate;systemctl --user try-restart rw-desktop;fi
@@ -144,14 +167,14 @@ case "$cmd" in
  check) python3 "$APP/scripts/check.py";;
  backup)
   [[ ${1:-} == /* && -d "$1" ]] || exit 2
-  if systemctl --user is-active --quiet research-t3 rw-{desktop,dashboard,tensorboard,network} rw-agent-{math,research,reviewer}; then echo 'Stop services and jobs first';exit 1;fi
+  if systemctl --user is-active --quiet research-t3 rw-{desktop,virtual,dashboard,tensorboard,network} rw-agent-{math,research,reviewer}; then echo 'Stop services and jobs first';exit 1;fi
   [[ ! -S "$T/chrome/SingletonSocket" ]] || exit 1
   tar --exclude=research-workstation/uv-cache --exclude=research-workstation/deps --exclude=research-workstation/venv -czf "$1/rw-$(date +%Y%m%d-%H%M%S).tgz" -C "$(dirname "$R")" research-t3 research-workstation;;
  uninstall)
   "$APP/scripts/agents.sh" stop all
   "$APP/scripts/t3-local" stop || true
   U="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-  for s in desktop network dashboard tensorboard;do
+  for s in desktop virtual network dashboard tensorboard;do
    f="$U/rw-$s.service"; if grep -qs '^# research-workstation$' "$f";then systemctl --user disable --now "rw-$s.service";rm "$f";fi
   done
   systemctl --user daemon-reload
