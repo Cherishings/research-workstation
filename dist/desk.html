@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>远程桌面 · Research Workstation</title>
+<link rel="stylesheet" href="/desk.css"></head>
+<body data-mode="__MODE__">
+<header><b><i>∿</i> Research <span>/ WS</span></b>
+<nav aria-label="切换桌面">
+<button data-target="virtual">独立虚拟桌面</button>
+<button data-target="physical">原桌面 · 可见</button>
+<button data-target="curtain">原桌面 · 遮屏</button>
+</nav>
+<div><button id="full">全屏</button> <button id="end" disabled>断开</button></div>
+</header>
+<div id="status" role="status">正在加载 noVNC…</div>
+<main><div id="screen"></div>
+<section id="panel">
+<small>REMOTE DESKTOP</small>
+<h1 id="title">选择桌面</h1>
+<p id="hint"></p>
+<form id="login" autocomplete="off">
+<label for="password">第二道密码 · VNC</label>
+<div><input id="password" type="password" autocomplete="off" required><button id="join">连接</button></div>
+</form>
+<p id="error" role="alert"></p>
+<p>密码仅在当前连接页内存中用于切换，断开或刷新即清除。离开前请锁定原桌面，再断开并关闭浏览器。</p>
+</section>
+</main>
+<script type="module" src="/desk.js"></script>
+</body></html>

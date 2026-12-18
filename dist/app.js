@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 const pages=['Overview','Agents','Experiments','GPU Monitor','Remote Desktop','TensorBoard','Services','Settings'];
-let data,page=location.hash==="#agents"?1:0,tree=true,selected=[],detail='';
+let data,page=location.hash==="#agents"?1:location.hash==="#desktop"?4:0,tree=true,selected=[],detail='';
 const card=(h,b)=>'<article><h2>'+esc(h)+'</h2>'+b+'</article>',pre=v=>'<pre>'+esc(v)+'</pre>';
 const link=(port,title,path='')=>'<a target="_blank" rel="noreferrer" href="http://127.0.0.1:'+port+'/'+path+'">'+title+' ↗</a>';
 const table=(titles,rows)=>'<table><thead><tr>'+titles.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
@@ -19,13 +19,13 @@ function render(){
  const compare=r.filter(x=>selected.includes(x.id));
  const comp=compare.length===2?card('配置差异',table(['参数',...compare.map(x=>esc(x.id.slice(0,8)))],Object.keys(compare[0].config).filter(k=>compare[0].config[k]!==compare[1].config[k]).map(k=>[esc(k),...compare.map(x=>esc(x.config[k]))]))):'';
  const metrics='<div class="grid">'+[['正在运行',Object.values(services).filter(v=>v==='active').length+' / '+Object.keys(services).length],['实验',r.length],['GPU',gpu.length],['可用空间',disk+' GiB']].map(([k,v])=>card(k,'<strong>'+v+'</strong>')).join('')+'</div>';
- $('#view').innerHTML=[metrics+hardware+list+servicesView,'',panel+comp+detail,hardware,card('noVNC · '+desktop,link(6080,'打开桌面','vnc.html?resize=scale&reconnect=1')+pre('rw gateway  ·  rw password')+'<p>物理桌面将共享当前会话。虚拟桌面使用独立的显示器。</p>'),card('TensorBoard',link(6006,'查看训练曲线')+pre('rw experiment --rounds 2')),servicesView+card('在终端管理服务',pre('rw start desktop\nrw stop desktop\nrw status\nrw help')),card('设备与权限',pre(host+'\nTailscale · '+network+'\n'+desktop+' desktop\nCodex CLI · read-only × 3\n每路 1 CPU / 1536 MiB / 150 s')+'<p>蜂群仅从本机启动，其他页面只读。使用 rw help 查看登录、访问限制、备份和卸载命令。</p>')][page];wireGraph();
+ $('#view').innerHTML=[metrics+hardware+list+servicesView,'',panel+comp+detail,hardware,desktopView(desktop),card('TensorBoard',link(6006,'查看训练曲线')+pre('rw experiment --rounds 2')),servicesView+card('在终端管理服务',pre('rw start desktop\nrw stop desktop\nrw status\nrw help')),card('设备与权限',pre(host+'\nTailscale · '+network+'\n'+desktop+' desktop\nCodex CLI · read-only × 3\n每路 1 CPU / 1536 MiB / 150 s')+'<p>蜂群仅从本机启动，其他页面只读。使用 rw help 查看登录、访问限制、备份和卸载命令。</p>')][page];wireGraph();
 }
 async function load(){try{const res=await fetch('/api/status');data=await res.json();render()}catch{$('#host').textContent='无法读取状态 · 请检查 rw status'}}
 document.addEventListener('click',async e=>{
  const t=e.target,d=t.dataset;
  if(t.id==='refresh'){if(page===1)swarmView(data,true);return load()}
- if(d.page!==undefined){page=Number(d.page);history.replaceState(null,'',page===1?'#agents':location.pathname);detail=''}
+ if(d.page!==undefined){page=Number(d.page);history.replaceState(null,'',page===1?'#agents':page===4?'#desktop':location.pathname);detail=''}
  if(t.id==='treeMode'||t.id==='tableMode'){tree=t.id==='treeMode';camera=null}
  else if(t.id==='expand'){expanded=!expanded;camera=null}
  else if(!d.run&&!d.pick&&d.page===undefined)return;
@@ -38,3 +38,16 @@ document.addEventListener('click',async e=>{
  }
  render();if(d.run||d.pick)$('#view').lastElementChild?.scrollIntoView({block:'nearest'})
 });render();load();setInterval(()=>{if([0,1,3,6].includes(page))load()},10000);
+
+function desktopView(mode){
+ const dual=mode==='dual',virt=dual||mode==='virtual',phys=dual||mode==='physical';
+ const item=(name,desc,target,label)=>card(name,'<p>'+desc+'</p>'+link(6080,label,'desk.html#'+target));
+ return card('桌面切换 · '+(dual?'双桌面已启用':esc(mode)),
+  '通过 noVNC 连接，切换只影响当前浏览器。回家后用私网网址的 /desk.html，顶部可直接切换。'+
+  pre('rw desk    ·    rw desktop dual    ·    rw reveal'))+
+  '<div class="grid">'+
+  (virt?item('独立虚拟桌面','独立窗口，共用文件和软件。右键打开研究站、蜂群或 VS Code。','virtual','打开虚拟桌面'):'')+
+  (phys?item('物理桌面 · 现场可见','继续操作已经打开的程序。在本机连接自己可能看到画面递归。','physical','打开原桌面'):'')+'</div>'+
+  (phys?card('原桌面遮屏 · 实验性','<p>仅在私网 HTTPS 切换页选择「原桌面 · 遮屏」。30 分钟后或断线时请求锁屏并恢复输出。驱动、夜灯或热插拔可能使画面提前恢复，请先现场验证。紧急恢复可运行 rw reveal。</p>'):'')+
+  card('经典 noVNC',link(6080,'打开经典界面','vnc.html?resize=scale&reconnect=1')+pre('rw gateway  ·  rw password'));
+}
