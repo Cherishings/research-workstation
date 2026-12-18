@@ -4,9 +4,11 @@ umask 077
 U="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 R="${XDG_DATA_HOME:-$HOME/.local/share}/research-workstation"
 mkdir -p "$U"
-for s in network desktop dashboard tensorboard;do
+if (( $# == 0 ));then set -- network desktop virtual dashboard tensorboard;fi
+for s in "$@";do
+ case $s in network|desktop|virtual|dashboard|tensorboard) ;; *) exit 2;; esac
  target=default.target
- if [[ $s == desktop ]];then target=graphical-session.target;fi
+ if [[ $s == desktop || $s == virtual ]];then target=graphical-session.target;fi
  file="$U/rw-$s.service"
  if [[ -e $file ]] && ! grep -q '^# research-workstation$' "$file";then echo "Unit conflict: $file";exit 1;fi
  cat >"$file" <<UNIT

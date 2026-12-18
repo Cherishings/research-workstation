@@ -8,35 +8,61 @@ case "$1" in
  network)
   mkdir -p "$R/network"
   exec "$D/tailscale_1.106.6_amd64/tailscaled" --tun=userspace-networking --statedir="$R/network" --socket="$R/network/tailscaled.sock" --no-logs-no-support ;;
- desktop)
-  [[ -s "$R/vnc.pass" ]] || exit 2
-  if [[ $(cat "$R/desktop.mode") == virtual ]];then
+ virtual)
+   unset WAYLAND_DISPLAY SESSION_MANAGER
+   if [[ ${2:-} != isolated ]];then exec dbus-run-session -- "$R/app/scripts/service" virtual isolated;fi
+   export XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 QT_QPA_PLATFORM=xcb
    export DISPLAY=:93 XAUTHORITY="$R/authority"
    [[ ! -e /tmp/.X11-unix/X93 && ! -e /tmp/.X93-lock ]] || { echo 'Display :93 busy';exit 1; }
    touch "$XAUTHORITY"
    printf 'add :93 . %s\n' "$(mcookie)" | xauth -f "$XAUTHORITY" source -
    "$D/xvfb/usr/bin/Xvfb" :93 -screen 0 1600x900x24 -nolisten tcp -auth "$XAUTHORITY" -noreset &
+   xvfb=$!
    for i in {1..50};do xdpyinfo >/dev/null 2>&1 && break; sleep .1;done
    xdpyinfo >/dev/null
    export LD_LIBRARY_PATH="$D/libimlib2t64/usr/lib/x86_64-linux-gnu:$D/libutempter0/usr/lib/x86_64-linux-gnu"
    mkdir -p "$R/flux"
    printf 'session.styleFile: %s\nsession.menuFile: %s\nsession.keyFile: %s\n' "$D/fluxbox/usr/share/fluxbox/styles/BlueFlux" "$R/flux/menu" "$D/fluxbox/etc/X11/fluxbox/keys" > "$R/flux/init"
-   printf '[begin] (Research)\n[exec] (Terminal) {%s}\n[end]\n' "$D/xterm/usr/bin/xterm" > "$R/flux/menu"
+   printf '[begin] (Research)\n[exec] (Research Dashboard) {%s open}\n[exec] (T3 Swarm) {%s swarm}\n[exec] (VS Code) {%s editor}\n[exec] (Terminal) {%s}\n[end]\n' "$R/app/rw" "$R/app/rw" "$R/app/rw" "$D/xterm/usr/bin/xterm" > "$R/flux/menu"
    HOME="$R/flux" "$D/fluxbox/usr/bin/fluxbox" -rc "$R/flux/init" >"$R/flux/log" 2>&1 &
    "$D/xterm/usr/bin/xterm" -fa Monospace -fs 13 -bg '#101426' -fg white -geometry 98x32+48+48 -T 'Research workstation' &
-  else
-   [[ $(cat "$R/desktop.mode") == physical && ${XDG_SESSION_TYPE:-} == x11 && -n ${DISPLAY:-} ]] || exit 2
-  fi
+   wait "$xvfb"; exit 1;;
+ desktop)
+  [[ -s "$R/vnc.pass" ]] || exit 2
+  mode=$(cat "$R/desktop.mode")
+  case "$mode" in physical|virtual|dual) ;; *) exit 2;; esac
   python3 "$R/app/scripts/desktop_auth.py" init
-  sock="$XDG_RUNTIME_DIR/rw-vnc.sock"
-  rm -f -- "$sock"
-  "$D/tigervnc-scraping-server/usr/bin/X0tigervnc" -display "$DISPLAY" -localhost -interface 127.0.0.1 -UseIPv6=0 -rfbport -1 -rfbunixpath "$sock" -rfbunixmode 0600 -SecurityTypes VncAuth -PasswordFile "$R/vnc.pass" -AcceptSetDesktopSize=0 &
-  vnc=$!
-  sleep 1; kill -0 "$vnc"
-  [[ -S "$sock" ]] || exit 1
-  PYTHONPATH="$R/app/scripts:$D/python3-websockify/usr/lib/python3/dist-packages" "$D/python3-websockify/usr/bin/websockify" --auth-plugin desktop_auth.DesktopAuth --web-auth --unix-target "$sock" --web "$D/novnc/usr/share/novnc" 127.0.0.1:6080 &
-  proxy=$!
-  wait -n "$vnc" "$proxy"; exit 1;;
+  main="$XDG_RUNTIME_DIR/rw-vnc.sock"
+  other="$XDG_RUNTIME_DIR/rw-virtual.sock"
+  start_vnc(){
+    local sock=$1
+    rm -f -- "$sock"
+    "$D/tigervnc-scraping-server/usr/bin/X0tigervnc" -display "$DISPLAY" -localhost -interface 127.0.0.1 -UseIPv6=0 -rfbport -1 -rfbunixpath "$sock" -rfbunixmode 0600 -SecurityTypes VncAuth -PasswordFile "$R/vnc.pass" -AcceptSetDesktopSize=0 &
+    local pid=$!
+    for i in {1..60};do
+      kill -0 "$pid" || return 1
+      if [[ -S $sock ]];then return 0;fi
+      sleep .1
+    done
+    return 1
+  }
+  if [[ $mode != virtual ]];then
+    [[ ${XDG_SESSION_TYPE:-} == x11 && -n ${DISPLAY:-} ]] || exit 2
+    start_vnc "$main"
+  fi
+  if [[ $mode != physical ]];then
+    systemctl --user start rw-virtual.service
+    for i in {1..70};do
+      if [[ -s $R/authority ]] && DISPLAY=:93 XAUTHORITY="$R/authority" xdpyinfo >/dev/null 2>&1;then break;fi
+      sleep .1
+    done
+    DISPLAY=:93 XAUTHORITY="$R/authority" xdpyinfo >/dev/null
+    vsock=$other
+    if [[ $mode == virtual ]];then vsock=$main;fi
+    DISPLAY=:93 XAUTHORITY="$R/authority" start_vnc "$vsock"
+  fi
+  PYTHONPATH="$D/python3-websockify/usr/lib/python3/dist-packages" /usr/bin/python3 "$R/app/scripts/desktop_proxy.py" "$mode" &
+  wait -n; exit 1;;
  dashboard) exec "$R/venv/bin/python" "$R/app/scripts/dashboard.py";;
  tensorboard) mkdir -p "$R/runs";exec "$R/venv/bin/tensorboard" --logdir "$R/runs" --host 127.0.0.1 --port 6006;;
 esac
